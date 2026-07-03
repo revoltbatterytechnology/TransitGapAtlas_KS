@@ -1,0 +1,38 @@
+stages:
+  - deploy
+
+default:
+  image: node:20-bookworm-slim
+  interruptible: true
+
+.railway_base:
+  stage: deploy
+  timeout: 45m
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - set -euo pipefail
+    - npm install -g @railway/cli
+    - |
+      if [ -z "${RAILWAY_TOKEN:-}" ] || [ -z "${RAILWAY_PROJECT_ID:-}" ] || [ -z "${RAILWAY_ENVIRONMENT_NAME:-}" ]; then
+        echo "Missing RAILWAY_TOKEN, RAILWAY_PROJECT_ID, or RAILWAY_ENVIRONMENT_NAME (set in GitLab CI/CD variables)."
+        exit 1
+      fi
+
+deploy:api:
+  extends: .railway_base
+  script:
+    - |
+      railway up apps/api --ci --path-as-root \
+        --service "${RAILWAY_SERVICE_API:-api}" \
+        --project "$RAILWAY_PROJECT_ID" \
+        --environment "$RAILWAY_ENVIRONMENT_NAME"
+
+deploy:web:
+  extends: .railway_base
+  script:
+    - |
+      railway up apps/web --ci --path-as-root \
+        --service "${RAILWAY_SERVICE_WEB:-web}" \
+        --project "$RAILWAY_PROJECT_ID" \
+        --environment "$RAILWAY_ENVIRONMENT_NAME"

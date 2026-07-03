@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.env.local
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Data
+data/
+!apps/api/data/fastsim_cycles/
+!apps/api/data/fastsim_vehicles/
+!apps/api/data/osm/
+*.gtfs.zip
+*.sqlite
+*.db
+
+# Secrets
+*.pem
+.env*
+!.env.example

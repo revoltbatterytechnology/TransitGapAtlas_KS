@@ -1,0 +1,79 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: transit_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-transit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-transit}
+      POSTGRES_DB: ${POSTGRES_DB:-transit}
+    ports:
+      - "5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-transit} -d ${POSTGRES_DB:-transit}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: transit_api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-transit}:${POSTGRES_PASSWORD:-transit}@db:5432/${POSTGRES_DB:-transit}
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS:-http://localhost:3000}
+      DATA_DIR: ${DATA_DIR:-/app/data}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      CENSUS_API_KEY: ${CENSUS_API_KEY:-}
+      CENSUS_ACS_VINTAGE: ${CENSUS_ACS_VINTAGE:-2022}
+      INGEST_AUDIT_EXTERNAL: ${INGEST_AUDIT_EXTERNAL:-true}
+      INGEST_ARCGIS_LAYERS_JSON: ${INGEST_ARCGIS_LAYERS_JSON:-}
+      PIPELINE_ENABLED: ${PIPELINE_ENABLED:-true}
+      PIPELINE_FETCH_EXTERNAL: ${PIPELINE_FETCH_EXTERNAL:-true}
+      PIPELINE_DETAIL_LOG: ${PIPELINE_DETAIL_LOG:-true}
+      FASTSIM_VEHICLE_RESOURCE: ${FASTSIM_VEHICLE_RESOURCE:-2012_Ford_Fusion.yaml}
+      FASTSIM_DIESEL_VEHICLE: ${FASTSIM_DIESEL_VEHICLE:-fastsim_vehicles/example_40ft_diesel_transit_bus.yaml}
+      FASTSIM_BEV_VEHICLE: ${FASTSIM_BEV_VEHICLE:-fastsim_vehicles/example_40ft_battery_electric_transit_bus.yaml}
+      FASTSIM_CYCLE_RESOURCE: ${FASTSIM_CYCLE_RESOURCE:-/app/data/fastsim_cycles/octa_like_transit_bus.csv}
+      INGEST_ROUTE_AI_CLASSIFY: ${INGEST_ROUTE_AI_CLASSIFY:-true}
+      POLARS_SKIP_CPU_CHECK: ${POLARS_SKIP_CPU_CHECK:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/api:/app
+    command:
+      [
+        "sh",
+        "-c",
+        "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload",
+      ]
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile.dev
+    container_name: transit_web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+      - /app/.next
+    command: ["npm", "run", "dev"]
+
+volumes:
+  db_data:
